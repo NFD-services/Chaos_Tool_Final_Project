@@ -17,7 +17,7 @@ An automated **security chaos engineering** tool for microservice systems:
 4. **Judge** - compare behavior to baseline, decide if a security weakness was
    exposed (e.g. sensitive data returned instead of failing quietly).
 
-Must eventually run on the university HPC (Apptainer + SLURM, single allocation).
+Runs in our normal Windows environment (WSL 2 + Docker). No HPC (D21).
 
 **Target:** the Docker Example Voting App only. Online Boutique / Kubernetes
 is out of scope for now (we most likely won't use it - see D17).
@@ -101,7 +101,7 @@ Severity: three levels (low / medium / high). No rule config file for now.
 
 ## Conventions
 
-- Python 3.10+ (HPC compatibility). Type hints, module docstrings.
+- Python 3.10+ (CI tests 3.10 and 3.12). Type hints, module docstrings.
 - `ruff format . && ruff check . && pytest` must pass before every PR.
 - Code, comments and docs in **English**.
 - Branches: `feat/`, `fix/`, `test/`, `docs/`, `chore/`. Conventional Commit
