@@ -1,6 +1,6 @@
 # `static_map.json` format
 
-Schema version: **0.1.0** (see `SCHEMA_VERSION` in `src/chaos_tool/model.py`).
+Schema version: **0.2.0** (see `SCHEMA_VERSION` in `src/chaos_tool/model.py`).
 
 This file is the contract between the static stage and everything after it
 (dynamic comparison, Hypothesize, the HTML report). If you change it, bump the
@@ -10,7 +10,7 @@ version and update this page.
 
 ```json
 {
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "target": "voting",
   "inputs": ["docker-compose.yml"],
   "nodes": [ ... ],
@@ -104,9 +104,15 @@ The same relationship found twice is stored once, with both evidence entries.
 | `depends_on` | service -> service | declared startup dependency | `condition` |
 | `member_of` | service -> network | service joins the network | `aliases` |
 | `mounts` | service -> volume | service mounts a named volume | `target`, `read_only` |
-| `exposes` | external -> service | a port is published to the host | `published`, `target`, `host_ip` |
+| `exposes` | external -> service | one or more ports are published to the host | `ports`: list of `{published, target, host_ip, protocol}` |
 | `env_reference` | service -> service | another service is named in an env variable | `variable` |
 | `code_reference` | service -> service | another service is named in source code | `confidence` (`high` \| `low`) |
+
+### Changelog
+
+* **0.2.0** - `exposes` edges hold all published ports in `attrs.ports`
+  (was single `published` / `target` / `host_ip` keys). See D12.
+* **0.1.0** - first version.
 
 ## Findings
 
