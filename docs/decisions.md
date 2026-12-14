@@ -60,7 +60,8 @@ now - we'll add one if we need to turn rules on and off.
 `dataclasses` (standard library) over pydantic: fewer dependencies, simpler
 to explain. JSON is sorted and has no timestamp, so two runs on the same
 input are identical and diffs are meaningful. Python 3.10 for compatibility
-with the university HPC.
+with the university HPC. (The HPC is dropped - see D21 - but 3.10 stays the
+minimum.)
 
 ## D10 - Self-contained HTML report
 
@@ -144,3 +145,13 @@ redis and db = 2); `fan_out` counts the services it relies on directly (a
 fragile service, e.g. worker = 2). Several edges between the same two
 services count once. Adding them bumped `SCHEMA_VERSION` to 0.3.0.
 Optional services are included in all metrics; Stage 5 rules may skip them.
+
+## D21 - No HPC; the tool runs on our own machines
+
+We dropped the plan to run on the university HPC (Apptainer + SLURM). The
+tool runs in our normal Windows environment: WSL 2 with Docker. HPC clusters
+usually have no Docker daemon and no root, so iptables rules and Docker
+networks - which the Execute stage needs - would probably not work there.
+Python 3.10 stays the minimum version (D9): CI already tests 3.10 and 3.12,
+and raising it buys us nothing. Still to check for Execute: what Docker on
+Windows / WSL allows (e.g. `NET_ADMIN` inside containers for iptables).
