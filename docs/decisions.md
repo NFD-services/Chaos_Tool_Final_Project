@@ -73,3 +73,49 @@ opens offline. Cytoscape.js (MIT license) is vendored in
 The voting app's `seed` service only runs with `--profile seed`. It appears in
 the map with `optional: true`, so it is visible but not mistaken for an
 always-running service.
+
+## D12 - `exposes` edges hold a list of ports
+
+A service can publish several ports (`result` publishes 8081 and 9229), but
+there is one `exposes` edge per (host, service) pair. The edge stores all of
+them in `attrs.ports` as a list of `{published, target, host_ip, protocol}`.
+One edge per port would clutter the graph. Changing this attr bumped
+`SCHEMA_VERSION` to 0.2.0.
+
+## D13 - `env_reference` uses whole-token matching
+
+An `env_reference` edge is added when another service's name appears in an
+environment value as a whole token. Values are split on characters that are
+not letters, digits, `_` or `-` (e.g. `:/@.=`), so `db` matches
+`postgres://db:5432` but not `mongodb`. A service never references itself.
+
+## D14 - Broken references in compose are errors
+
+`depends_on` pointing to an unknown service, a service joining a network
+that is not declared at the top level (other than `default`), or a service
+mounting a named volume that is not declared at the top level raises
+`ComposeError` with the file and line. This matches what Docker does: such a
+file would not start, so the map would be wrong anyway.
+
+## D15 - Unset variables become empty strings
+
+`${VAR}` with no value and no default is replaced by an empty string and a
+warning is logged, like Docker Compose. Values come from `.env` next to the
+compose file, overridden by the process environment (or the `env=` argument,
+used by the tests). `${VAR:?message}` raises `ComposeError` when unset.
+
+## D16 - `--use-docker` is not implemented yet (TODO)
+
+The flag exists in the CLI, but `parse_compose(use_docker=True)` raises
+`NotImplementedError`. Our own YAML parser is enough for the voting app.
+**Still to do later:** run `docker compose config --format json` and feed the
+result through the same normalization and graph-building code (no line
+numbers on that path).
+
+## D17 - Voting app only; Kubernetes / Online Boutique dropped for now
+
+We focus on the Docker Example Voting App and will most likely not use
+Kubernetes. Online Boutique support is out of scope. The compose parser also
+does not handle `docker-compose.override.yml` merging, `extends`, `include`
+or several `-f` files - the voting app uses none of them. The three-layer
+design (D3) still allows adding a new parser later if that changes.

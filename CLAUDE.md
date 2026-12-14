@@ -19,8 +19,8 @@ An automated **security chaos engineering** tool for microservice systems:
 
 Must eventually run on the university HPC (Apptainer + SLURM, single allocation).
 
-**Targets:** Semester A - Docker Example Voting App only.
-Semester B (if all goes well) - Google Online Boutique (Kubernetes manifests, gRPC).
+**Target:** the Docker Example Voting App only. Online Boutique / Kubernetes
+is out of scope for now (we most likely won't use it - see D17).
 
 ## Current status
 
@@ -56,7 +56,9 @@ One branch + PR per stage.
 ### Stage 2 requirements (compose parser)
 
 - Primary: read YAML ourselves with PyYAML - **no hard dependency on Docker**.
-  `docker compose config` only as optional fallback (`--use-docker`).
+  `docker compose config` fallback (`--use-docker`) is **not implemented yet -
+  TODO for later** (D16).
+- Decisions for this stage: D12-D17 in `docs/decisions.md`.
 - Handle all spellings: `depends_on` list/mapping (keep `condition`), `ports`
   short/long/with host IP, `networks` list/mapping (no networks -> `default`),
   named volumes vs bind mounts, `environment` list/mapping, `${VAR}` /
@@ -87,7 +89,7 @@ Severity: three levels (low / medium / high). No rule config file for now.
   per-language parsing. Deep code understanding is left to the LLM.
 - Three layers: parsers -> model -> analyzers/reporters. Only parsers know input
   formats. Not generic up front - just separated so Online Boutique needs a new
-  parser, not a rewrite.
+  parser, not a rewrite (Online Boutique itself is out of scope, D17).
 - Edges point client -> server (matches Jaeger). The voting app diagram shows
   data flow, so some of its arrows point the other way.
 - Networks are nodes (`member_of` edges), not pairwise edges.
