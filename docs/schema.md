@@ -1,6 +1,6 @@
 # `static_map.json` format
 
-Schema version: **0.2.0** (see `SCHEMA_VERSION` in `src/chaos_tool/model.py`).
+Schema version: **0.3.0** (see `SCHEMA_VERSION` in `src/chaos_tool/model.py`).
 
 This file is the contract between the static stage and everything after it
 (dynamic comparison, Hypothesize, the HTML report). If you change it, bump the
@@ -10,7 +10,7 @@ version and update this page.
 
 ```json
 {
-  "schema_version": "0.2.0",
+  "schema_version": "0.3.0",
   "target": "voting",
   "inputs": ["docker-compose.yml"],
   "nodes": [ ... ],
@@ -77,11 +77,16 @@ Service `attrs` (missing keys mean "not set in the input"):
 
 | key | type | meaning |
 |---|---|---|
-| `startup_order` | int | position in startup order (0 = first) |
-| `blast_radius` | list of node ids | services that break if this one goes down |
+| `startup_order` | int | startup level from `depends_on`: 0 = depends on nothing, else 1 + deepest dependency's level |
+| `blast_radius` | list of node ids | services that rely on this one, directly or transitively (break if it goes down) |
+| `fan_in` | int | number of services that rely on this one directly |
+| `fan_out` | int | number of services this one relies on directly |
 | `is_bridge` | bool | member of more than one network |
 | `is_entry_point` | bool | reachable from outside |
 | `reachable` | list of node ids | services it can reach over shared networks |
+
+"Relies on" = a `depends_on`, `env_reference` or `code_reference` edge.
+Optional services are included in every metric.
 
 ## Edges
 
@@ -110,6 +115,8 @@ The same relationship found twice is stored once, with both evidence entries.
 
 ### Changelog
 
+* **0.3.0** - service `metrics` gain `fan_in` and `fan_out`; `startup_order`
+  is a level, not a unique position. See D18-D20.
 * **0.2.0** - `exposes` edges hold all published ports in `attrs.ports`
   (was single `published` / `target` / `host_ip` keys). See D12.
 * **0.1.0** - first version.
