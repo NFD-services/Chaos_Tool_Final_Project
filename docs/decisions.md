@@ -119,3 +119,28 @@ Kubernetes. Online Boutique support is out of scope. The compose parser also
 does not handle `docker-compose.override.yml` merging, `extends`, `include`
 or several `-f` files - the voting app uses none of them. The three-layer
 design (D3) still allows adding a new parser later if that changes.
+
+## D18 - `startup_order` is a level, and levels are barriers
+
+`startup_order` is a level computed from `depends_on`: services that depend
+on nothing are level 0, every other service is 1 + its deepest dependency's
+level (voting: db, redis = 0; vote, result, worker = 1; seed = 2). Several
+services share a level, which is honest - they really can start together.
+When our Execute stage starts containers, it must treat levels as barriers:
+level N+1 does not start until every level-N service is up. Docker Compose
+itself does not do this (it only waits for each service's own
+dependencies). A `depends_on` cycle is an error, as in Compose.
+
+## D19 - `blast_radius` follows every "relies on" edge
+
+`blast_radius` uses `depends_on`, `env_reference` and `code_reference`
+edges, not only `depends_on`: a service that reads `DB_HOST=db` breaks when
+db goes down even if it never declared the dependency.
+
+## D20 - `fan_in` / `fan_out` metrics
+
+`fan_in` counts the services that rely on a service directly (a hub, e.g.
+redis and db = 2); `fan_out` counts the services it relies on directly (a
+fragile service, e.g. worker = 2). Several edges between the same two
+services count once. Adding them bumped `SCHEMA_VERSION` to 0.3.0.
+Optional services are included in all metrics; Stage 5 rules may skip them.
