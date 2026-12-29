@@ -155,3 +155,61 @@ networks - which the Execute stage needs - would probably not work there.
 Python 3.10 stays the minimum version (D9): CI already tests 3.10 and 3.12,
 and raising it buys us nothing. Still to check for Execute: what Docker on
 Windows / WSL allows (e.g. `NET_ADMIN` inside containers for iptables).
+
+## D22 - `code_reference` confidence: high, low, or no match
+
+Source hints are plain text matching (D2), so each hit is rated by how much
+the surrounding text looks like a network connection. Names are matched
+case-insensitively and only as whole host names.
+
+| confidence | text | example |
+|---|---|---|
+| `high` | URL host: `scheme://[user:pass@]NAME` | `postgres://postgres:postgres@db/postgres`, `http://vote/` |
+| `high` | `host` / `hostname` / `server` / `address` / `addr` `=` or `:` NAME | `host="redis"`, `Server=db;` |
+| `high` | quoted `NAME:port` | `"db:5432"` |
+| `low` | a string literal that is exactly the name | `OpenRedisConnection("redis")` |
+| no match | the name inside a longer string, or a variable name | `"SELECT vote, ..."`, `"Waiting for db"` |
+
+Matching the name inside longer strings was rejected: SQL like
+`"INSERT INTO votes (id, vote)"` would create false edges worker -> vote and
+result -> vote. One edge per (service, other service) keeps every hit as
+evidence; its confidence is the strongest hit. `blast_radius` counts both
+high and low edges (D19) - a false "might break" beats a missed dependency.
+
+## D23 - What source hints scan
+
+Only services with a `build` context are scanned (image-only services like
+redis and db have no code of ours); the context is resolved against
+`--source-root` (default: the compose file's folder). File types: `.py`,
+`.js`, `.cs` and `.sh` (seed's only reference to vote is in
+`generate-votes.sh`). Skipped: `.git`, `.venv`, `node_modules`, `bin`, `obj`,
+... folders, `*.min.js`, files over 500 KB and lines over 1000 characters
+(vendored / minified browser libraries such as `angular.min.js`), and test
+code: `tests/`, `test/`, `__tests__/` folders and `test_*.py`, `*_test.*`,
+`*.test.js`, `*.spec.js` files. Test code runs in its own container, not in
+the service - `result/tests/tests.sh` calls `http://vote` and would otherwise
+create a false edge result -> vote. Port
+numbers are only used as part of `NAME:port`; bare numbers like `5432` are
+not matched, since they can't be tied to a service reliably.
+
+## D24 - Env-var hints postponed (TODO)
+
+**Still to do later.** Idea: also find environment variables that the code
+reads (`os.getenv("X", default)`, `process.env.X || default`,
+`Environment.GetEnvironmentVariable("X")`) but that the compose file does not
+set. Such code silently falls back to a default - a "fails open" candidate
+for Hypothesize / Judge (e.g. a password that falls back to `"postgres"`).
+Postponed because:
+
+1. It needs Dockerfile `ENV` parsing too, or it gives wrong answers:
+   `result/Dockerfile` sets `ENV PORT=80`, so `PORT` *is* set, just not in
+   compose.
+2. It is a different kind of data (not a service-to-service edge): a new
+   service attr such as `code_env_vars` and a schema bump.
+3. For the voting app it only finds `OPTION_A` / `OPTION_B` (vote labels)
+   and `PORT` (a false alarm without Dockerfile parsing).
+
+Pick this up for the end-to-end slice or the Hypothesize stage. Related:
+hardcoded credentials in source code (`Password=postgres` in worker,
+`postgres:postgres@db` in result) belong in Stage 5 as an extension of
+`plaintext_secret`, not here.

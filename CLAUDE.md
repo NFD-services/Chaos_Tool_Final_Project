@@ -32,10 +32,11 @@ is out of scope for now (we most likely won't use it - see D17).
 - GitHub: https://github.com/NFD-services/Chaos_Tool_Final_Project (org
   `NFD-services`). `main` is protected: PR with 1 approval, CI `test (3.10)`
   and `test (3.12)` must pass, branch up to date.
-- This repo: **Stages 0, 1, 2 (compose parser, PR #2), 4 (graph metrics) and
-  8 (ground-truth tests pass) are done.** 55 tests pass.
-- **Next: Stage 3 - source hints** (`src/chaos_tool/hints/source_hints.py`).
-- TODO later: `--use-docker` fallback (D16).
+- This repo: **Stages 0, 1, 2 (compose parser), 3 (source hints), 4 (graph
+  metrics) and 8 (ground-truth tests pass) are done.** 88 tests pass.
+- **Next: Stage 5 - suspicion rules** (or first a thin end-to-end slice - team
+  decision, see `NEXT_SESSION.md`).
+- TODO later: `--use-docker` fallback (D16); env-var hints (D24).
 
 ## Static-analysis plan (stages)
 
@@ -47,9 +48,9 @@ One branch + PR per stage.
 | 0 | Repo setup | `pyproject.toml`, CI, docs | done |
 | 1 | Model + schema | `model.py`, `docs/schema.md` | done |
 | 2 | Compose parser | `parsers/compose.py` | done |
-| 3 | Source hints | `hints/source_hints.py` | **next** |
+| 3 | Source hints | `hints/source_hints.py` | done |
 | 4 | Graph metrics | `analyzers/graph_metrics.py` | done |
-| 5 | Suspicion rules | `analyzers/rules/` | stub (registry done) |
+| 5 | Suspicion rules | `analyzers/rules/` | **next** (registry done) |
 | 6 | HTML report | `report/html_report.py`, `template.html` | stub |
 | 7 | CLI | `cli.py` | done (wires all stages) |
 | 8 | Tests | `tests/` | done (ground truth passes) |
