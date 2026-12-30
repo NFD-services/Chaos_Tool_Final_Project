@@ -213,3 +213,76 @@ Pick this up for the end-to-end slice or the Hypothesize stage. Related:
 hardcoded credentials in source code (`Password=postgres` in worker,
 `postgres:postgres@db` in result) belong in Stage 5 as an extension of
 `plaintext_secret`, not here.
+
+## D25 - A thin end-to-end slice before Stages 5 and 6
+
+Before finishing the static rules and the HTML report we built one hard-coded
+experiment end to end: block vote -> redis, baseline vs fault, rollback,
+verdict (`chaos-tool experiment`). It tests the riskiest parts (Execute and
+Judge on real Docker) early. The experiment is **data**
+(`experiments/block-redis-from-vote.json`), so the Hypothesize stage can
+later produce the same structure. The tool assumes the target is already
+running (`docker compose up -d`) and finds containers by Compose labels.
+
+## D26 - Network block = iptables in a helper container
+
+A short-lived helper container (`nicolaka/netshoot`, pinned) joins the
+*client's* network namespace (`--network container:<vote> --cap-add
+NET_ADMIN`) and adds `iptables -I OUTPUT -d <redis ip> -j DROP`. Only
+client -> server is cut (worker still reaches redis) and the client image is
+not changed. Rejected: `docker network disconnect` (cuts everyone off) and
+`docker pause` (a different fault). `mode: reject` gives "connection
+refused" instead of silent drops.
+
+## D27 - Talk to Docker through the `docker` CLI
+
+`docker_ops.py` runs `docker ...` with `subprocess`: no new dependency, and
+every command is logged (and saved in the result) in a form you can copy into
+a terminal. It is the only module that talks to Docker, so switching to the
+Docker SDK later (e.g. for dynamic discovery) changes one file.
+
+## D28 - Traffic: a probe plus Locust
+
+* **Probe:** our fixed requests (5 x `GET /`, 5 x `POST /`), sent with the
+  standard library. It keeps response bodies, which the judge needs. The
+  requests are sent **in parallel**: with redis blocked, one vote POST takes
+  ~60 s (vote's redis client retries 5 s timeouts) before failing.
+* **Load:** Locust headless in the background (30 users, the voting app's
+  `locustfile.py`) for realistic traffic and failure-rate / latency stats.
+  Optional extra `pip install -e ".[load]"`; without it: probe only.
+
+## D29 - The judge: checks, verdicts, severity
+
+The judge compares the baseline, fault and recovery phases and only reports
+changes against the baseline. Checks (a list `CHECKS`, one function each -
+add more by appending a function):
+
+| check | finds | severity |
+|---|---|---|
+| `info_leak` | stack trace, file paths, exception names, private IPs, passwords in error responses | high |
+| `debug_console` | an interactive debugger page (Werkzeug) | high |
+| `availability` | fewer successes, or 5x slower (and > 1 s) | medium |
+| `recovery` | still failing after rollback | medium |
+
+Verdict per request: `fails_open` (broke and exposed internals),
+`fails_closed` (broke cleanly), `no_effect`. Later checks: silent data loss
+(vote counts before/after - the redis queue means accepted votes can be
+lost), secrets in container logs, version headers.
+
+## D30 - Guaranteed rollback, in layers
+
+The iptables rule lives in the client's network namespace, so removing the
+helper container does not remove it. Therefore: every rule is tagged
+`-m comment --comment chaos-tool`; the block is removed in `finally`
+(success, error, Ctrl-C, and SIGTERM, which is turned into Ctrl-C); the fault
+phase has a hard limit (`max_fault_s`); after removal the rules are listed
+again and any tagged leftover is removed; the run refuses to start if tagged
+rules exist; `chaos-tool cleanup` removes leftovers after a hard kill (last
+resort: restart the container, which empties its rules).
+
+## D31 - Experiment tests without Docker
+
+Unit tests replace Docker (`FakeDocker`, which simulates iptables), HTTP
+(a trimmed real Werkzeug debugger page as fixture) and Locust (its CSV). CI
+stays Docker-free. The real run is a test marked `docker`, skipped by
+default (`addopts = -m 'not docker'`); run it with `pytest -m docker`.

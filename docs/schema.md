@@ -139,3 +139,36 @@ The same relationship found twice is stored once, with both evidence entries.
 
 A finding is a **suspicion**, not a fact. `suggested_experiment` is a short
 hint for the Hypothesize stage. `severity` is `low`, `medium` or `high`.
+
+## Experiment result
+
+`chaos-tool experiment` writes `out/experiment-<id>/result.json`. It has its
+own version, `result_version` (**0.1.0**, `RESULT_VERSION` in
+`src/chaos_tool/experiments/model.py`), separate from `schema_version`. Unlike
+`static_map.json` it records a run, so it has a timestamp. Response bodies
+are **not** stored; leaks appear only as short snippets in `evidence`.
+
+```json
+{
+  "result_version": "0.1.0",
+  "experiment": { "id": "block-redis-from-vote", "fault": {...}, "probe": {...}, "load": {...}, ... },
+  "started_at": "2026-12-30T19:40:34+00:00",
+  "verdicts": { "GET /": "no_effect", "POST / (vote)": "fails_open" },
+  "findings": [ ... ],
+  "phases": { "baseline": {...}, "fault": {...}, "recovery": {...} },
+  "rollback_clean": true,
+  "commands": [ "docker ps -q --filter label=com.docker.compose.service=vote", ... ],
+  "notes": []
+}
+```
+
+| field | meaning |
+|---|---|
+| `experiment` | the experiment file as it was run (see `experiments/*.json`) |
+| `verdicts` | per probe request: `fails_open` (broke and exposed internals), `fails_closed` (broke cleanly), `no_effect` |
+| `findings` | sorted by severity: `{check, severity, request, title, evidence[]}`; `check` is `info_leak`, `debug_console`, `availability` or `recovery` (D29) |
+| `phases.<name>.requests` | per request name: `count`, `ok`, `statuses` (`{"500": 5}`; `"error"` = no response), `errors`, `avg_s`, `max_s` |
+| `phases.<name>.load` | Locust rows `{name, requests, failures, avg_ms, p95_ms}`, incl. `Aggregated`; empty without Locust and in `recovery` |
+| `rollback_clean` | true if no `chaos-tool` iptables rule was left behind (D30) |
+| `commands` | every docker command that was run, in order (copy-pasteable) |
+| `notes` | warnings, e.g. Locust not installed |
