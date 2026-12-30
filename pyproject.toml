@@ -18,6 +18,10 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.5",
 ]
+# Background load during experiments (chaos-tool experiment). Optional.
+load = [
+    "locust>=2.20",
+]
 
 [project.scripts]
 chaos-tool = "chaos_tool.cli:main"
@@ -30,6 +34,10 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests marked "docker" need Docker + the running voting app: run them with
+# `pytest -m docker`. They are skipped by default (and in CI).
+addopts = "-m 'not docker'"
+markers = ["docker: needs Docker and the running voting app (run with -m docker)"]
 
 [tool.ruff]
 line-length = 100

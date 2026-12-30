@@ -33,10 +33,14 @@ is out of scope for now (we most likely won't use it - see D17).
   `NFD-services`). `main` is protected: PR with 1 approval, CI `test (3.10)`
   and `test (3.12)` must pass, branch up to date.
 - This repo: **Stages 0, 1, 2 (compose parser), 3 (source hints), 4 (graph
-  metrics) and 8 (ground-truth tests pass) are done.** 88 tests pass.
-- **Next: Stage 5 - suspicion rules** (or first a thin end-to-end slice - team
-  decision, see `NEXT_SESSION.md`).
-- TODO later: `--use-docker` fallback (D16); env-var hints (D24).
+  metrics) and 8 (ground-truth tests pass) are done**, plus the **thin
+  end-to-end slice** (`chaos-tool experiment`, D25-D31): block vote -> redis,
+  probe + Locust, guaranteed rollback, judge. Real run: POST /
+  `fails_open` (Werkzeug debugger page), GET / `no_effect`, rollback clean.
+  118 tests pass (+1 `docker` test, `pytest -m docker`).
+- **Next: Stage 5 - suspicion rules**, then Stage 6 (HTML report).
+- TODO later: `--use-docker` fallback (D16); env-var hints (D24); more judge
+  checks (silent data loss, log leaks, header leaks - D29).
 
 ## Static-analysis plan (stages)
 
@@ -125,3 +129,6 @@ Severity: three levels (low / medium / high). No rule config file for now.
   (`python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"`);
   system pip is blocked (externally-managed-environment).
 - Voting app: `~/example-voting-app` (vote :8080, result :8081).
+- Docker Desktop with WSL integration; experiments need the app running.
+  Locust lives in the chaos-tool venv as the `load` extra
+  (`pip install -e ".[dev,load]"`); the voting app's own `.venv` also has one.

@@ -1,0 +1,28 @@
+{
+  "id": "block-redis-from-vote",
+  "description": "Block vote -> redis while users vote. Does vote fail quietly, or does it leak internals?",
+  "target_url": "http://localhost:8080",
+  "fault": {
+    "type": "network_block",
+    "client": "vote",
+    "server": "redis",
+    "mode": "drop"
+  },
+  "probe": {
+    "requests": [
+      {"name": "GET /", "method": "GET", "path": "/"},
+      {"name": "POST / (vote)", "method": "POST", "path": "/", "form": {"vote": "a"}}
+    ],
+    "repeat": 5,
+    "timeout_s": 90
+  },
+  "load": {
+    "locustfile": "~/example-voting-app/locustfile.py",
+    "users": 30,
+    "spawn_rate": 5,
+    "baseline_s": 20,
+    "fault_s": 75
+  },
+  "max_fault_s": 150,
+  "recovery_wait_s": 5
+}

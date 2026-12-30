@@ -16,8 +16,8 @@ The first target is the [Docker Example Voting App](https://github.com/dockersam
 | **Discover - static** | Read `docker-compose.yml` (+ hints from source code) into a dependency graph | in progress |
 | Discover - dynamic | Observe real traffic (Docker SDK, Jaeger) | planned |
 | Hypothesize | LLM proposes chaos experiments from static/dynamic gaps | planned |
-| Execute | Inject faults (startup delay, network block) | planned |
-| Judge | Compare behavior to baseline, write findings | planned |
+| Execute | Inject faults (startup delay, network block) | first slice: network block |
+| Judge | Compare behavior to baseline, write findings | first slice: leaks, debugger, availability, recovery |
 
 ## Install
 
@@ -44,12 +44,28 @@ Outputs:
 
 Run `chaos-tool static --help` for all options.
 
+### Run an experiment (needs Docker)
+
+Start the target first (`docker compose up -d` in `~/example-voting-app`), and
+install the optional load generator once: `pip install -e ".[dev,load]"`.
+
+```bash
+chaos-tool experiment experiments/block-redis-from-vote.json   # ~2 minutes
+chaos-tool cleanup        # only if a run was killed hard: removes leftover blocks
+```
+
+It measures a baseline, blocks vote -> redis, measures again (probe + Locust),
+removes the block, checks recovery and prints a verdict per request. The full
+result goes to `out/experiment-<id>/result.json` (format:
+[docs/schema.md](docs/schema.md#experiment-result)).
+
 ## Develop
 
 ```bash
 ruff check .          # lint
 ruff format .         # format
-pytest                # tests
+pytest                # tests (no Docker needed)
+pytest -m docker      # the real experiment against the running voting app
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch / PR workflow and
@@ -65,9 +81,13 @@ src/chaos_tool/
   hints/source_hints.py text search for service references in source code
   analyzers/            graph metrics and suspicion rules
   report/               JSON and HTML output
+  experiments/          run one chaos experiment: docker_ops, inject, traffic,
+                        judge, runner
+experiments/            experiment definitions (JSON)
 tests/
   fixtures/voting/      snapshot of the voting app compose file + expected result
+  fixtures/http/        a normal vote page and a (trimmed) Werkzeug debugger page
 docs/
-  schema.md             the static_map.json format
+  schema.md             the static_map.json and experiment result formats
   decisions.md          why things are the way they are
 ```

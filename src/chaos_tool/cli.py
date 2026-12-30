@@ -1,11 +1,18 @@
 """Command-line entry point: ``chaos-tool <command> ...``.
 
-Today there is one command, ``static``. Later stages add ``dynamic``,
-``hypothesize`` and ``inject`` as more subcommands of the same tool.
+Commands:
 
-Example::
+* ``static``     - static analysis of a docker-compose system
+* ``experiment`` - run one chaos experiment against the running system
+* ``cleanup``    - remove leftover chaos-tool rules / helper containers
+
+Later stages add ``dynamic`` and ``hypothesize``.
+
+Examples::
 
     chaos-tool static --compose ../example-voting-app/docker-compose.yml --out out/
+    chaos-tool experiment experiments/block-redis-from-vote.json
+    chaos-tool cleanup
 """
 
 from __future__ import annotations
@@ -17,6 +24,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from chaos_tool import __version__
+from chaos_tool.experiments.docker_ops import DockerError
+from chaos_tool.experiments.model import ExperimentError
 
 log = logging.getLogger("chaos_tool")
 
@@ -44,6 +53,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="normalize the compose file with 'docker compose config' instead of our parser",
     )
     static.set_defaults(func=run_static)
+
+    exp = sub.add_parser("experiment", help="run one chaos experiment (needs Docker)")
+    exp.add_argument("file", type=Path, help="experiment JSON, e.g. experiments/*.json")
+    exp.add_argument("--out", type=Path, default=Path("out"), help="output directory")
+    exp.add_argument("--no-load", action="store_true", help="probe only, no Locust load")
+    exp.add_argument("--locustfile", default=None, help="override the experiment's locustfile")
+    exp.add_argument("--project", default=None, help="docker compose project name")
+    exp.set_defaults(func=run_experiment_cmd)
+
+    clean = sub.add_parser("cleanup", help="remove leftover chaos-tool rules and helpers")
+    clean.add_argument("--project", default=None, help="docker compose project name")
+    clean.set_defaults(func=run_cleanup)
     return parser
 
 
@@ -77,6 +98,49 @@ def run_static(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_experiment_cmd(args: argparse.Namespace) -> int:
+    from chaos_tool.experiments.model import Experiment
+    from chaos_tool.experiments.runner import run_experiment
+
+    experiment = Experiment.load_file(args.file)
+    if args.project:
+        experiment.project = args.project
+    if args.locustfile and experiment.load:
+        experiment.load.locustfile = args.locustfile
+    run_dir = args.out / f"experiment-{experiment.id}"
+    print(f"running {experiment.id}: {experiment.description}")
+    result = run_experiment(experiment, use_load=not args.no_load, out_dir=run_dir)
+    path = result.write(run_dir / "result.json")
+
+    print("\nverdicts:")
+    for name, verdict in sorted(result.verdicts.items()):
+        print(f"  {name:<20} {verdict}")
+    print("\nfindings:")
+    for f in sorted(result.findings, key=lambda f: -f.severity.rank):
+        print(f"  [{f.severity.value:<6}] {f.title}")
+        for line in f.evidence:
+            print(f"             {line}")
+    if not result.findings:
+        print("  none")
+    for note in result.notes:
+        print(f"note: {note}")
+    print(f"\nrollback clean: {result.rollback_clean}")
+    print(f"wrote {path}")
+    return 0 if result.rollback_clean else 3
+
+
+def run_cleanup(args: argparse.Namespace) -> int:
+    from chaos_tool.experiments.docker_ops import DockerOps
+    from chaos_tool.experiments.inject import cleanup
+
+    report = cleanup(DockerOps(), args.project)
+    print(
+        f"checked {report.containers_checked} containers: removed {report.rules_removed} "
+        f"chaos-tool rules and {report.helpers_removed} helper containers"
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(
@@ -88,6 +152,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except NotImplementedError as exc:
         log.error("not implemented yet: %s", exc)
         return 2
+    except (DockerError, ExperimentError) as exc:
+        log.error("%s", exc)
+        return 1
 
 
 if __name__ == "__main__":
